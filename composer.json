@@ -1,6 +1,6 @@
 {
     "name": "frosh/adminer-platform",
-    "version": "2.2.5",
+    "version": "2.2.6",
     "type": "shopware-platform-plugin",
     "keywords": ["adminer", "shopware", "frosh"],
     "description": "Adminer for Shopware",
