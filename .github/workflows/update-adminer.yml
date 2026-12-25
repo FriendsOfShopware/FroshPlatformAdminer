@@ -1,0 +1,120 @@
+name: Update Adminer
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-adminer
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check latest Adminer release
+        id: update
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          current=$(sed -n 's/^\* @version //p' src/Adminer/Adminer.php | head -n 1)
+          release=$(curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/vrana/adminer/releases/latest)
+          version=$(jq -r '.tag_name' <<< "$release" | sed 's/^v//')
+
+          if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<< "$version"; then
+            echo "::error::Unexpected Adminer version: '$version'"
+            exit 1
+          fi
+
+          echo "Current Adminer version: $current"
+          echo "Latest Adminer version:  $version"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
+          if [ "$version" = "$current" ]; then
+            echo "Adminer is already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          asset="adminer-${version}.php"
+          url=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .browser_download_url' <<< "$release")
+          if [ -z "$url" ] || [ "$url" = "null" ]; then
+            echo "::error::Release asset $asset not found in latest Adminer release"
+            exit 1
+          fi
+
+          tmp=$(mktemp)
+          curl -fsSL \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/octet-stream" \
+            "$url" -o "$tmp"
+          php -l "$tmp"
+          if ! grep -q "VERSION=\"${version}\"" "$tmp"; then
+            echo "::error::Downloaded file does not contain Adminer version ${version}"
+            exit 1
+          fi
+
+          cp "$tmp" src/Adminer/Adminer.php
+          rm -f "$tmp"
+          php -l src/Adminer/Adminer.php
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and open pull request
+        if: steps.update.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREVIOUS_VERSION: ${{ steps.update.outputs.current }}
+          VERSION: ${{ steps.update.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          branch="chore/update-adminer-${VERSION}"
+
+          existing=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Pull request #$existing is already open for $branch"
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$branch"
+          git add src/Adminer/Adminer.php
+          git commit -m "chore: update Adminer to ${VERSION}"
+
+          if git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null; then
+            git push --force-with-lease="refs/heads/$branch:$(git rev-parse "refs/remotes/origin/$branch")" origin "HEAD:refs/heads/$branch"
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+
+          gh pr create \
+            --base main \
+            --head "$branch" \
+            --title "Update Adminer to ${VERSION}" \
+            --body "$(cat <<BODY
+          Updates \`src/Adminer/Adminer.php\` from Adminer ${PREVIOUS_VERSION} to ${VERSION} using the official \`adminer-${VERSION}.php\` release asset.
+
+          - Version: ${PREVIOUS_VERSION} -> ${VERSION}
+          - Release notes: https://github.com/vrana/adminer/releases/tag/v${VERSION}
+
+          Automated by \`.github/workflows/update-adminer.yml\`.
+          BODY
+          )"
