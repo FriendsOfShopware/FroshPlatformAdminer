@@ -1,0 +1,81 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.7",
+  "serialNumber": "urn:uuid:861d6a96-9f12-415b-ad86-4a1034b60deb",
+  "version": 1,
+  "dependencies": [
+    {
+      "ref": "app:frosh/adminer-platform@2.2.6",
+      "dependsOn": [
+        "pkg:composer/shopware/administration",
+        "pkg:composer/shopware/core"
+      ]
+    }
+  ],
+  "metadata": {
+    "timestamp": "2026-12-30T07:01:33Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "group": "shopware",
+          "name": "shopware-cli",
+          "version": "0.23.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "app:frosh/adminer-platform@2.2.6",
+      "group": "frosh",
+      "name": "adminer-platform",
+      "version": "2.2.6",
+      "description": "Adminer for Shopware",
+      "purl": "pkg:composer/frosh/adminer-platform@2.2.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    "manufacturer": {
+      "name": "FriendsOfShopware",
+      "url": [
+        "https://friendsofshopware.de",
+        "https://github.com/FriendsOfShopware/FroshPlatformAdminer"
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:composer/shopware/administration",
+      "group": "shopware",
+      "name": "administration",
+      "purl": "pkg:composer/shopware/administration",
+      "isExternal": true,
+      "properties": [
+        {
+          "name": "shopware-cli:composer:constraint",
+          "value": "~6.6 || ~6.7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:composer/shopware/core",
+      "group": "shopware",
+      "name": "core",
+      "purl": "pkg:composer/shopware/core",
+      "isExternal": true,
+      "properties": [
+        {
+          "name": "shopware-cli:composer:constraint",
+          "value": "~6.6 || ~6.7"
+        }
+      ]
+    }
+  ]
+}
